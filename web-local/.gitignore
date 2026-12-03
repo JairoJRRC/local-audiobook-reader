@@ -1,0 +1,8 @@
+node_modules/
+dist/
+biblioteca/
+reader-iphone-private.json
+.reader-config-*
+*.log
+*.bak
+.venv/

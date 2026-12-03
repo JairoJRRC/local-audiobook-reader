@@ -1,0 +1,23 @@
+{
+  "name": "audiolibro-local-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server/server.mjs",
+    "telegram:pair": "node integrations/telegram-reminder.mjs pair",
+    "telegram:status": "node integrations/telegram-reminder.mjs status",
+    "telegram:pause": "node integrations/telegram-reminder.mjs pause",
+    "telegram:resume": "node integrations/telegram-reminder.mjs resume",
+    "telegram:unpair": "node integrations/telegram-reminder.mjs unpair",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@angular/core": "20.3.16",
+    "@angular/common": "20.3.16",
+    "@angular/compiler": "20.3.16",
+    "@angular/platform-browser": "20.3.16",
+    "rxjs": "7.8.2",
+    "esbuild": "0.25.12"
+  }
+}

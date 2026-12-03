@@ -1,0 +1,4 @@
+PyMuPDF==1.26.7
+mlx-audio==0.6.9
+mlx==0.32.5
+numpy==2.5.5

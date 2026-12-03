@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {readProgress,recordProgress,listProgress,limaDate} from '../server/progress-store.mjs';
+test('Sohee and text share real reading coverage, minutes and independent positions',()=>{
+ const root=mkdtempSync(join(tmpdir(),'reading-progress-test-')), books=join(root,'books'), id='a'.repeat(64), dir=join(books,id);
+ process.env.READING_PROGRESS_DB=join(root,'progress.sqlite');
+ mkdirSync(join(dir,'audio'),{recursive:true});
+ const save=(name,x)=>writeFileSync(join(dir,name),JSON.stringify(x));
+ const time=new Date('2026-12-02T04:59:59Z');
+ const audio='s2-0-0123456789abcdef';
+ const make=(n,fields)=>({id:'test-event-'+n,ts:+time,...fields});
+ try{
+  save('book.json',{id,total:3,ready:[1,2,3],issues:[],outline:[]});
+  save('p0.json',{coverPage:1,outline:[{page:2,level:0,label:'Capítulo de prueba'}]});
+  save('p1.json',{blocks:[{text:'Cubierta',kind:'heading'}]});
+  save('p2.json',{blocks:[{text:'Sección de prueba',kind:'heading'},{text:'Bloque uno',kind:'paragraph'},{text:'print(42)',kind:'code'},{text:'Bloque dos',kind:'paragraph'},{text:'—',kind:'paragraph'}]});
+  save('p3.json',{needsOcr:true,blocks:[]});
+  save('audio/'+audio+'.json',{voice:'Sohee',duration:20,marks:[{page:2,block:1,start:0,end:10},{page:2,block:3,start:10,end:20}]});
+  assert.equal(limaDate(time),'2026-12-01');
+  assert.equal(readProgress(root,books,id,time).total,3);
+  const read=make(1,{mode:'read',page:2,block:1,seconds:12,reached:true});
+  const skim=make(2,{mode:'read',page:2,block:0,seconds:2,reached:false});
+  const rejected=make(3,{mode:'audio',section:audio,from:0,to:20,seconds:1});
+  const heard=make(4,{mode:'audio',section:audio,from:0,to:10,seconds:5});
+  const p=recordProgress(root,books,id,[read,read,rejected,heard,skim],time);
+  assert.equal(p.covered,1);assert.equal(p.percent,33);assert.equal(p.accepted,4);
+  assert.equal(p.audio.seconds,10);assert.equal(p.read.block,0);assert.equal(p.read.label,'Sección de prueba');
+  assert.deepEqual({...p.history[0]},{date:'2026-12-01',readingSeconds:14,listeningSeconds:5,covered:1});
+  const part=make(5,{mode:'audio',section:audio,from:10,to:14,seconds:4});
+  const repeated=make(6,{mode:'audio',section:audio,from:10,to:14,seconds:4});
+  const end=make(7,{mode:'audio',section:audio,from:14,to:20,seconds:6});
+  assert.equal(recordProgress(root,books,id,[part,repeated],time).covered,1);
+  const done=recordProgress(root,books,id,[end],time);
+  assert.equal(done.covered,2);assert.equal(done.audio.complete,true);assert.equal(done.history[0].listeningSeconds,19);
+  assert.equal(listProgress(root,books,time)[id].covered,2);
+ }finally{rmSync(root,{recursive:true,force:true});delete process.env.READING_PROGRESS_DB;}
+});
